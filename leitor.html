@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Leitor Contínuo — CETI Amargosa</title>
+  <meta name="theme-color" content="#1A235A">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CETI Leitor">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background-color: #0F172A;
+      color: #F8FAFC;
+      -webkit-font-smoothing: antialiased;
+      overscroll-behavior: none;
+    }
+    .font-display { font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; }
+    .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+
+    #qr-reader {
+      width: 100% !important;
+      border: none !important;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #020617;
+    }
+    #qr-reader video {
+      width: 100% !important;
+      height: auto !important;
+      object-fit: cover !important;
+      border-radius: 16px;
+    }
+    #qr-reader__dashboard_section,
+    #qr-reader__header_message,
+    #qr-reader__status_span {
+      display: none !important;
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.94); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .pop-in { animation: popIn 0.16s ease-out; }
+
+    .spinner {
+      border: 2.5px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #FFFFFF;
+      border-radius: 50%;
+      width: 18px;
+      height: 18px;
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Barra institucional 4 cores -->
+  <div class="grid grid-cols-4 h-1.5 w-full shrink-0">
+    <div class="bg-[#F1883C]"></div>
+    <div class="bg-[#009A74]"></div>
+    <div class="bg-[#E6454C]"></div>
+    <div class="bg-[#0084BD]"></div>
+  </div>
+
+  <!-- Cabeçalho fixo -->
+  <header class="bg-[#1A235A] text-white shadow-lg sticky top-0 z-30">
+    <div class="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div id="hdr-logo" class="w-9 h-9 flex items-center justify-center shrink-0 overflow-hidden">
+          <img src="./icon-192.png" alt="CETI" class="w-full h-full object-contain rounded-lg" onerror="this.style.display='none'">
+        </div>
+        <div class="min-w-0">
+          <p class="font-display text-[10px] font-bold uppercase tracking-wider text-blue-200 leading-tight">Catraca Digital • Leitor Contínuo</p>
+          <h1 id="hdr-escola" class="font-display text-sm font-extrabold truncate">CETI Amargosa</h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btn-instalar-pwa" type="button" onclick="LeitorApp.instalarPwa()"
+          class="hidden px-2.5 py-1.5 rounded-lg bg-[#009A74] hover:bg-[#007a5c] text-white text-[11px] font-bold">
+          📲 Instalar App
+        </button>
+        <a href="./index.html" class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-semibold">
+          Validador
+        </a>
+        <button id="btn-sair-pin" type="button" onclick="LeitorApp.sairPin()"
+          class="hidden px-2.5 py-1.5 rounded-lg bg-rose-500/80 hover:bg-rose-500 text-[11px] font-semibold">
+          🔒 Sair
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ====================================================================== -->
+  <!-- TELA 1: DESBLOQUEIO POR PIN DA EQUIPE ESCOLAR                          -->
+  <!-- ====================================================================== -->
+  <section id="tela-pin" class="flex-1 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-white text-slate-900 rounded-2xl shadow-2xl overflow-hidden pop-in">
+      <div class="bg-[#1A235A]/5 border-b border-slate-200 p-6 text-center">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-[#1A235A] text-white flex items-center justify-center shadow mb-3">
+          <svg class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </div>
+        <h2 class="font-display text-lg font-extrabold text-[#1A235A]">Leitor Contínuo — Equipe</h2>
+        <p class="text-xs text-slate-600 mt-1">Digite o PIN da portaria/coordenação para iniciar o turno de leitura rápida.</p>
+      </div>
+
+      <form id="form-pin" class="p-6 space-y-4">
+        <div id="pin-erro" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold"></div>
+
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5 text-center">PIN da Equipe Escolar</label>
+          <input id="input-pin" type="password" inputmode="numeric" autocomplete="off" required placeholder="••••"
+            class="w-full px-4 py-3 rounded-xl border-2 border-slate-300 focus:border-[#1A235A] text-center font-mono-code text-xl font-bold tracking-[0.35em] outline-none">
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Local / Posto (opcional)</label>
+          <input id="input-local-login" type="text" placeholder="Ex.: Portão Principal, Refeitório..."
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-[#1A235A]">
+        </div>
+
+        <button id="btn-entrar-pin" type="submit"
+          class="w-full py-3 rounded-xl bg-[#009A74] hover:bg-[#007a5c] text-white font-bold text-sm shadow transition flex items-center justify-center gap-2">
+          <span>Iniciar Leitor Contínuo</span>
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ====================================================================== -->
+  <!-- TELA 2: LEITOR CONTÍNUO ATIVO                                          -->
+  <!-- ====================================================================== -->
+  <main id="tela-leitor" class="hidden flex-1 w-full max-w-xl mx-auto px-3 py-4 space-y-3">
+
+    <!-- Status da Base e Fila de Sincronização -->
+    <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="sync-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+        <div class="min-w-0">
+          <p id="sync-texto" class="font-bold text-white truncate">Base sincronizada</p>
+          <p id="sync-subtexto" class="text-[10px] text-slate-400 truncate">0 alunos carregados</p>
+        </div>
+      </div>
+      <button id="btn-sync-agora" type="button" onclick="LeitorApp.sincronizarTudo(true)"
+        class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-semibold text-[11px] transition shrink-0">
+        ↻ Sincronizar
+      </button>
+    </div>
+
+    <!-- Barra de Controle do Turno (Tipo de Evento + Opções) -->
+    <div class="bg-slate-800/90 border border-slate-700 rounded-2xl p-3 space-y-2.5">
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Evento Atual</label>
+          <select id="sel-evento" onchange="LeitorApp.atualizarContadorEvento()"
+            class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-600 text-white font-bold text-xs outline-none">
+            <option value="ENTRADA">✅ ENTRADA</option>
+            <option value="ALMOCO">🍽️ ALMOÇO / REFEITÓRIO</option>
+            <option value="LANCHE">🥪 LANCHE</option>
+            <option value="ATRASO">⏰ ATRASO</option>
+            <option value="SAIDA">🚪 SAÍDA</option>
+            <option value="EVENTO">🎓 EVENTO ESCOLAR</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Local / Posto</label>
+          <input id="input-local" type="text" placeholder="Ex.: Refeitório" onchange="LeitorApp.salvarPreferencias()"
+            class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-600 text-white text-xs outline-none">
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-300">
+        <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+          <input id="chk-confirmar-foto" type="checkbox" checked onchange="LeitorApp.salvarPreferencias()" class="rounded text-[#009A74]">
+          <span class="font-semibold text-emerald-300">👁️ Confirmar foto antes de registrar</span>
+        </label>
+        <span class="px-2.5 py-0.5 rounded-full bg-[#009A74]/20 border border-[#009A74]/40 text-emerald-300 font-mono-code font-bold">
+          Hoje: <span id="contador-evento-hoje">0</span>
+        </span>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+        <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+          <input id="chk-anti-dup" type="checkbox" checked onchange="LeitorApp.salvarPreferencias()" class="rounded text-[#009A74]">
+          <span>Bloquear duplicado hoje</span>
+        </label>
+        <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+          <input id="chk-som" type="checkbox" checked onchange="LeitorApp.salvarPreferencias()" class="rounded text-[#009A74]">
+          <span>Som (Bip)</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Área da Câmera Contínua -->
+    <div class="relative bg-slate-950 border border-slate-700 rounded-2xl p-2.5 space-y-2.5">
+      <div id="qr-reader" class="min-h-[260px] flex items-center justify-center text-slate-400 text-xs">
+        <span>Toque em "Ligar Câmera" para iniciar a leitura contínua</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btn-toggle-cam" type="button" onclick="LeitorApp.alternarCameraLigada()"
+          class="py-2.5 px-3 rounded-xl bg-[#009A74] hover:bg-[#007a5c] text-white font-bold text-xs shadow transition">
+          📷 Ligar Câmera
+        </button>
+        <button id="btn-virar-cam" type="button" onclick="LeitorApp.virarCamera()"
+          class="py-2.5 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-semibold text-xs transition">
+          🔄 Trocar Câmera (Tras./Front.)
+        </button>
+      </div>
+
+      <button type="button" onclick="LeitorApp.abrirBuscaManual()"
+        class="w-full py-2.5 px-3 rounded-xl bg-[#0084BD]/20 hover:bg-[#0084BD]/30 border border-[#0084BD]/40 text-sky-200 font-semibold text-xs transition">
+        🔎 Estudante sem carteirinha? Buscar por Nome ou Matrícula
+      </button>
+    </div>
+
+    <!-- Histórico Rápido das Últimas Leituras -->
+    <div class="bg-slate-800/90 border border-slate-700 rounded-2xl overflow-hidden">
+      <div class="px-3.5 py-2.5 border-b border-slate-700 flex items-center justify-between">
+        <span class="text-xs font-bold text-slate-200">Últimas passagens deste turno</span>
+        <span id="badge-fila-pendente" class="hidden px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-mono-code text-[10px] font-bold">
+          0 na fila
+        </span>
+      </div>
+      <div id="lista-recentes" class="divide-y divide-slate-700/70 max-h-64 overflow-y-auto text-xs">
+        <p class="p-4 text-center text-slate-400">Nenhuma passagem registrada nesta sessão ainda.</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- ====================================================================== -->
+  <!-- OVERLAY DE FEEDBACK INSTANTÂNEO (VERDE / AMARELO / VERMELHO)           -->
+  <!-- ====================================================================== -->
+  <div id="overlay-feedback" onclick="LeitorApp.fecharOverlay()" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="overlay-card" onclick="event.stopPropagation()" class="w-full max-w-md rounded-3xl overflow-hidden shadow-2xl pop-in"></div>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL DE BUSCA MANUAL (ALUNO SEM CARTEIRINHA NA FILA)                  -->
+  <!-- ====================================================================== -->
+  <div id="modal-manual" class="hidden fixed inset-0 z-50 bg-slate-950/80 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white text-slate-900 rounded-2xl shadow-2xl overflow-hidden pop-in">
+      <div class="bg-[#1A235A] text-white px-4 py-3 flex items-center justify-between">
+        <h3 class="font-display font-bold text-sm">Registrar sem Carteirinha</h3>
+        <button type="button" onclick="LeitorApp.fecharBuscaManual()" class="text-white/80 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <input id="input-busca-manual" type="search" oninput="LeitorApp.filtrarBuscaManual()" placeholder="Digite nome ou matrícula..."
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-[#1A235A]">
+        <div id="resultados-busca-manual" class="max-h-72 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbz1fRcliZqUsFiV-aNZI_oXGKOOjAEG3E2hjzxf58-7g7r--x0LpAQsjMmtE0kLaU0Ggw/exec';
+
+    // Registra Service Worker para instalação PWA nativa
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    const LeitorApp = (function () {
+      const KEY_PIN = 'CETI_VALIDACAO_PIN_EQUIPE';
+      const KEY_FILA = 'CETI_PORTARIA_FILA_PENDENTE_V1';
+      const KEY_PREFS = 'CETI_PORTARIA_PREFS_V1';
+
+      const state = {
+        pin: '',
+        estudantes: [],
+        mapaToken: {},
+        mapaId: {},
+        cacheFotos: {},
+        registrosHojeMap: {}, // chave: "TIPO|ESTUDANTE_ID" -> hora
+        recentes: [],
+        filaPendente: [],
+        enviandoFila: false,
+        scanner: null,
+        cameraAtiva: false,
+        facingMode: 'environment',
+        ultimoTokenLido: '',
+        ultimoTimestampLeitura: 0,
+        overlayAberto: false,
+        pendenteConfirmacao: null,
+        overlayTimer: null,
+        deferredPrompt: null,
+        audioCtx: null
+      };
+
+      try { state.pin = localStorage.getItem(KEY_PIN) || ''; } catch (e) {}
+      try { state.filaPendente = JSON.parse(localStorage.getItem(KEY_FILA) || '[]'); } catch (e) { state.filaPendente = []; }
+
+      function esc(str) {
+        return String(str === null || str === undefined ? '' : str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      /* ---------------- PWA INSTALL PROMPT ---------------- */
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        state.deferredPrompt = e;
+        document.getElementById('btn-instalar-pwa').classList.remove('hidden');
+      });
+
+      async function instalarPwa() {
+        if (!state.deferredPrompt) return;
+        state.deferredPrompt.prompt();
+        await state.deferredPrompt.userChoice;
+        state.deferredPrompt = null;
+        document.getElementById('btn-instalar-pwa').classList.add('hidden');
+      }
+
+      /* ---------------- SOM (WEB AUDIO API - OFFLINE) ---------------- */
+      function tocarSom(tipo) {
+        if (!document.getElementById('chk-som').checked) return;
+        try {
+          if (!state.audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) state.audioCtx = new Ctx();
+          }
+          if (!state.audioCtx) return;
+          if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+
+          const now = state.audioCtx.currentTime;
+          function beep(freq, start, dur, wave) {
+            const osc = state.audioCtx.createOscillator();
+            const gain = state.audioCtx.createGain();
+            osc.type = wave || 'sine';
+            osc.frequency.setValueAtTime(freq, now + start);
+            gain.gain.setValueAtTime(0.18, now + start);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+            osc.connect(gain);
+            gain.connect(state.audioCtx.destination);
+            osc.start(now + start);
+            osc.stop(now + start + dur);
+          }
+
+          if (tipo === 'ok') {
+            beep(880, 0, 0.11, 'sine');
+            beep(1320, 0.11, 0.15, 'sine');
+            if (navigator.vibrate) navigator.vibrate(60);
+          } else if (tipo === 'leitura') {
+            beep(740, 0, 0.09, 'sine');
+            if (navigator.vibrate) navigator.vibrate(35);
+          } else if (tipo === 'duplicado') {
+            beep(520, 0, 0.12, 'triangle');
+            beep(520, 0.16, 0.12, 'triangle');
+            if (navigator.vibrate) navigator.vibrate([80, 60, 80]);
+          } else {
+            beep(220, 0, 0.35, 'sawtooth');
+            if (navigator.vibrate) navigator.vibrate([220]);
+          }
+        } catch (e) {}
+      }
+
+      /* ---------------- PREFERÊNCIAS ---------------- */
+      function carregarPreferencias() {
+        try {
+          const p = JSON.parse(localStorage.getItem(KEY_PREFS) || '{}');
+          if (p.local) {
+            document.getElementById('input-local').value = p.local;
+            document.getElementById('input-local-login').value = p.local;
+          }
+          if (typeof p.confirmarFoto === 'boolean') document.getElementById('chk-confirmar-foto').checked = p.confirmarFoto;
+          if (typeof p.antiDup === 'boolean') document.getElementById('chk-anti-dup').checked = p.antiDup;
+          if (typeof p.som === 'boolean') document.getElementById('chk-som').checked = p.som;
+        } catch (e) {}
+      }
+
+      function salvarPreferencias() {
+        try {
+          localStorage.setItem(KEY_PREFS, JSON.stringify({
+            local: document.getElementById('input-local').value.trim(),
+            confirmarFoto: document.getElementById('chk-confirmar-foto').checked,
+            antiDup: document.getElementById('chk-anti-dup').checked,
+            som: document.getElementById('chk-som').checked
+          }));
+        } catch (e) {}
+      }
+
+      function salvarFilaLocal() {
+        try { localStorage.setItem(KEY_FILA, JSON.stringify(state.filaPendente)); } catch (e) {}
+        atualizarIndicadorSync();
+      }
+
+      /* ---------------- SINCRONIZAÇÃO COM GOOGLE SHEETS ---------------- */
+      function atualizarIndicadorSync(erroMsg) {
+        const dot = document.getElementById('sync-dot');
+        const txt = document.getElementById('sync-texto');
+        const sub = document.getElementById('sync-subtexto');
+        const badgeFila = document.getElementById('badge-fila-pendente');
+
+        const pend = state.filaPendente.length;
+        badgeFila.classList.toggle('hidden', pend === 0);
+        badgeFila.textContent = pend + ' pendente(s)';
+
+        if (erroMsg) {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400 shrink-0';
+          txt.textContent = erroMsg;
+        } else if (pend > 0) {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0';
+          txt.textContent = 'Enviando ' + pend + ' registro(s) para a planilha...';
+        } else {
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
+          txt.textContent = 'Tudo sincronizado com Google Sheets';
+        }
+        sub.textContent = state.estudantes.length + ' estudantes prontos para leitura instantânea';
+      }
+
+      async function sincronizarTudo(mostrarSpinner) {
+        if (!state.pin) return false;
+        const btn = document.getElementById('btn-sync-agora');
+        if (mostrarSpinner && btn) {
+          btn.disabled = true;
+          btn.textContent = 'Sincronizando...';
+        }
+
+        try {
+          // 1. Primeiro envia qualquer registro pendente na fila local
+          await enviarFilaPendente();
+
+          // 2. Baixa base atualizada + registros de hoje
+          const url = API_APPS_SCRIPT_URL + '?api=sync_leitor&pin=' + encodeURIComponent(state.pin);
+          const resp = await fetch(url, { method: 'GET', credentials: 'omit', redirect: 'follow' });
+          const dados = await resp.json();
+
+          if (!dados || !dados.ok) {
+            if (dados && dados.requerPin) {
+              try { localStorage.removeItem(KEY_PIN); } catch (e) {}
+              state.pin = '';
+              mostrarTelaPin(dados.mensagem || 'PIN inválido.');
+              return false;
+            }
+            throw new Error((dados && dados.mensagem) || 'Erro na sincronização.');
+          }
+
+          if (dados.instituicao) {
+            document.getElementById('hdr-escola').textContent = dados.instituicao.sigla || dados.instituicao.nome || 'CETI Amargosa';
+            if (dados.instituicao.logoDataUri) {
+              document.getElementById('hdr-logo').innerHTML =
+                '<img src="' + dados.instituicao.logoDataUri + '" alt="Brasão" class="w-full h-full object-contain">';
+            }
+          }
+
+          state.estudantes = dados.estudantes || [];
+          state.mapaToken = {};
+          state.mapaId = {};
+          state.estudantes.forEach(e => {
+            state.mapaToken[e.token] = e;
+            state.mapaId[e.id] = e;
+          });
+
+          // Reidrata mapa anti-duplicidade de hoje
+          state.registrosHojeMap = {};
+          (dados.registrosHoje || []).forEach(r => {
+            state.registrosHojeMap[r.tipoEvento + '|' + r.estudanteId] = r.hora;
+          });
+          // Garante que itens ainda na fila local também contem hoje
+          state.filaPendente.forEach(ev => {
+            state.registrosHojeMap[ev.tipoEvento + '|' + ev.estudanteId] = ev.hora;
+          });
+
+          atualizarContadorEvento();
+          atualizarIndicadorSync();
+          return true;
+        } catch (err) {
+          atualizarIndicadorSync('Sem conexão — operando offline (' + state.filaPendente.length + ' na fila)');
+          return state.estudantes.length > 0;
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = '↻ Sincronizar';
+          }
+        }
+      }
+
+      async function enviarFilaPendente() {
+        if (state.enviandoFila || state.filaPendente.length === 0 || !state.pin) return;
+        state.enviandoFila = true;
+        atualizarIndicadorSync();
+
+        try {
+          const lote = state.filaPendente.slice(0, 50);
+          const resp = await fetch(API_APPS_SCRIPT_URL, {
+            method: 'POST',
+            credentials: 'omit',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+              acao: 'registrar_portaria',
+              pin: state.pin,
+              eventos: lote
+            })
+          });
+
+          const res = await resp.json();
+          if (res && res.ok) {
+            const aceitos = new Set(res.idsAceitos || lote.map(x => x.idRegistro));
+            state.filaPendente = state.filaPendente.filter(x => !aceitos.has(x.idRegistro));
+            salvarFilaLocal();
+          }
+        } catch (e) {
+          // Mantém na fila local e tenta novamente no próximo ciclo
+          atualizarIndicadorSync('Aguardando internet (' + state.filaPendente.length + ' na fila)');
+        } finally {
+          state.enviandoFila = false;
+        }
+      }
+
+      /* ---------------- LOGIN POR PIN ---------------- */
+      function mostrarTelaPin(erroMsg) {
+        pararCamera();
+        document.getElementById('tela-leitor').classList.add('hidden');
+        document.getElementById('btn-sair-pin').classList.add('hidden');
+        document.getElementById('tela-pin').classList.remove('hidden');
+        const box = document.getElementById('pin-erro');
+        if (erroMsg) {
+          box.textContent = erroMsg;
+          box.classList.remove('hidden');
+        } else {
+          box.classList.add('hidden');
+        }
+      }
+
+      function mostrarTelaLeitor() {
+        document.getElementById('tela-pin').classList.add('hidden');
+        document.getElementById('tela-leitor').classList.remove('hidden');
+        document.getElementById('btn-sair-pin').classList.remove('hidden');
+      }
+
+      document.getElementById('form-pin').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const pin = document.getElementById('input-pin').value.trim();
+        const localTxt = document.getElementById('input-local-login').value.trim();
+        if (!pin) return;
+
+        const btn = document.getElementById('btn-entrar-pin');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner"></span><span>Validando PIN e baixando base...</span>';
+
+        state.pin = pin;
+        if (localTxt) {
+          document.getElementById('input-local').value = localTxt;
+          salvarPreferencias();
+        }
+
+        const ok = await sincronizarTudo(false);
+        btn.disabled = false;
+        btn.innerHTML = '<span>Iniciar Leitor Contínuo</span>';
+
+        if (ok) {
+          try { localStorage.setItem(KEY_PIN, pin); } catch (err) {}
+          document.getElementById('input-pin').value = '';
+          mostrarTelaLeitor();
+          ligarCamera();
+        }
+      });
+
+      function sairPin() {
+        if (state.filaPendente.length > 0) {
+          if (!confirm('Existem ' + state.filaPendente.length + ' registro(s) ainda sendo enviados. Deseja sair mesmo assim?')) return;
+        }
+        try { localStorage.removeItem(KEY_PIN); } catch (e) {}
+        state.pin = '';
+        mostrarTelaPin('');
+      }
+
+      /* ---------------- CÂMERA CONTÍNUA (HTML5-QRCODE) ---------------- */
+      async function ligarCamera() {
+        if (state.cameraAtiva) return;
+        const btn = document.getElementById('btn-toggle-cam');
+        btn.disabled = true;
+        btn.textContent = 'Abrindo câmera...';
+
+        try {
+          if (!state.scanner) {
+            state.scanner = new Html5Qrcode('qr-reader');
+          }
+          await state.scanner.start(
+            { facingMode: state.facingMode },
+            { fps: 12, qrbox: { width: 220, height: 220 }, aspectRatio: 1.2 },
+            onQrLido,
+            () => {}
+          );
+          state.cameraAtiva = true;
+          btn.className = 'py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow transition';
+          btn.textContent = '⏹ Pausar Câmera';
+        } catch (err) {
+          btn.className = 'py-2.5 px-3 rounded-xl bg-[#009A74] hover:bg-[#007a5c] text-white font-bold text-xs shadow transition';
+          btn.textContent = '📷 Ligar Câmera';
+          alert('Não foi possível abrir a câmera. Permita o acesso à câmera no navegador.\n(' + (err && err.message ? err.message : err) + ')');
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      async function pararCamera() {
+        if (!state.cameraAtiva || !state.scanner) return;
+        try {
+          await state.scanner.stop();
+        } catch (e) {}
+        state.cameraAtiva = false;
+        const btn = document.getElementById('btn-toggle-cam');
+        if (btn) {
+          btn.className = 'py-2.5 px-3 rounded-xl bg-[#009A74] hover:bg-[#007a5c] text-white font-bold text-xs shadow transition';
+          btn.textContent = '📷 Ligar Câmera';
+        }
+      }
+
+      async function alternarCameraLigada() {
+        if (state.cameraAtiva) await pararCamera();
+        else await ligarCamera();
+      }
+
+      async function virarCamera() {
+        state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+        if (state.cameraAtiva) {
+          await pararCamera();
+          await ligarCamera();
+        }
+      }
+
+      /* ---------------- PROCESSAMENTO DO QR CODE (< 0,1s!) ---------------- */
+      function extrairToken(textoQr) {
+        const raw = String(textoQr || '').trim();
+        try {
+          const u = new URL(raw);
+          const v = u.searchParams.get('v') || u.searchParams.get('token');
+          if (v) return v.trim().toUpperCase();
+        } catch (e) {}
+        const match = raw.match(/[?&](?:v|token)=([A-Za-z0-9_-]+)/i);
+        if (match) return match[1].toUpperCase();
+        return raw.toUpperCase();
+      }
+
+      function onQrLido(textoDecodificado) {
+        // Não dispara nova leitura enquanto a tela de conferência da foto estiver aberta!
+        if (state.overlayAberto) return;
+
+        const token = extrairToken(textoDecodificado);
+        const agoraMs = Date.now();
+        // Cooldown de 2,5s no mesmo QR para evitar múltiplos disparos seguidos
+        if (token === state.ultimoTokenLido && (agoraMs - state.ultimoTimestampLeitura) < 2500) {
+          return;
+        }
+        state.ultimoTokenLido = token;
+        state.ultimoTimestampLeitura = agoraMs;
+
+        const est = state.mapaToken[token];
+        if (!est) {
+          tocarSom('erro');
+          exibirOverlay('erro', 'QR CODE NÃO ENCONTRADO', 'Este código não pertence a nenhuma carteirinha ativa na base sincronizada.', null, 0, { exigirBotaoFechar: true });
+          return;
+        }
+
+        const exigirConfirmacao = document.getElementById('chk-confirmar-foto').checked;
+        if (exigirConfirmacao) {
+          abrirConferenciaVisual(est, '');
+        } else {
+          processarEstudante(est, false, '');
+        }
+      }
+
+      function abrirConferenciaVisual(est, observacaoPadrao) {
+        const tipoEvento = document.getElementById('sel-evento').value;
+        const bloquearDup = document.getElementById('chk-anti-dup').checked;
+
+        if (est.situacao !== 'ATIVA') {
+          tocarSom('erro');
+          exibirOverlay(
+            'erro',
+            'CARTEIRINHA ' + est.situacao,
+            'Passagem bloqueada. Procure a secretaria escolar.',
+            est,
+            0,
+            { exigirBotaoFechar: true }
+          );
+          return;
+        }
+
+        const chaveHoje = tipoEvento + '|' + est.id;
+        const horaAnterior = state.registrosHojeMap[chaveHoje];
+
+        if (bloquearDup && horaAnterior) {
+          tocarSom('duplicado');
+          exibirOverlay(
+            'duplicado',
+            'JÁ REGISTRADO HOJE (' + tipoEvento + ')',
+            'Passagem anterior registrada às ' + horaAnterior + '. Confira a foto abaixo.',
+            est,
+            0,
+            { permitirForcar: true, observacao: observacaoPadrao }
+          );
+          return;
+        }
+
+        tocarSom('leitura');
+        state.pendenteConfirmacao = { est: est, observacao: observacaoPadrao || '' };
+        exibirOverlay(
+          'conferencia',
+          'CONFERIR ESTUDANTE • ' + tipoEvento,
+          'Verifique se a foto corresponde ao(à) estudante presente',
+          est,
+          0,
+          { modoConfirmacao: true, tipoEvento: tipoEvento }
+        );
+      }
+
+      function confirmarPassagemPendente() {
+        if (!state.pendenteConfirmacao) return;
+        const p = state.pendenteConfirmacao;
+        const obsInput = document.getElementById('ov-obs-rapida');
+        const obsFinal = (obsInput ? obsInput.value.trim() : '') || p.observacao || '';
+        state.pendenteConfirmacao = null;
+        fecharOverlay();
+        processarEstudante(p.est, false, obsFinal, true);
+      }
+
+      function recusarPassagemPendente() {
+        state.pendenteConfirmacao = null;
+        tocarSom('erro');
+        fecharOverlay();
+      }
+
+      function agoraPartes() {
+        const d = new Date();
+        const pad = n => ('0' + n).slice(-2);
+        return {
+          data: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()),
+          hora: pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds())
+        };
+      }
+
+      function processarEstudante(est, forcarDuplicado, observacao, jaConferido) {
+        const tipoEvento = document.getElementById('sel-evento').value;
+        const bloquearDup = document.getElementById('chk-anti-dup').checked;
+
+        if (est.situacao !== 'ATIVA') {
+          tocarSom('erro');
+          exibirOverlay(
+            'erro',
+            'CARTEIRINHA ' + est.situacao,
+            'Passagem bloqueada. Procure a secretaria escolar.',
+            est,
+            0,
+            { exigirBotaoFechar: true }
+          );
+          return;
+        }
+
+        const chaveHoje = tipoEvento + '|' + est.id;
+        const horaAnterior = state.registrosHojeMap[chaveHoje];
+
+        if (bloquearDup && horaAnterior && !forcarDuplicado) {
+          tocarSom('duplicado');
+          exibirOverlay(
+            'duplicado',
+            'JÁ REGISTRADO HOJE (' + tipoEvento + ')',
+            'Passagem anterior registrada às ' + horaAnterior + '.',
+            est,
+            0,
+            { permitirForcar: true, observacao: observacao }
+          );
+          return;
+        }
+
+        const t = agoraPartes();
+        const operador = document.getElementById('input-local').value.trim() || 'Portaria';
+        const evento = {
+          idRegistro: 'REG-' + Date.now() + '-' + Math.floor(Math.random() * 9000 + 1000),
+          data: t.data,
+          hora: t.hora,
+          tipoEvento: tipoEvento,
+          estudanteId: est.id,
+          token: est.token,
+          nomeEstudante: est.nomeCompleto,
+          matricula: est.matricula,
+          serieAno: est.serieAno,
+          turma: est.turma,
+          operadorLocal: operador,
+          observacao: observacao || (forcarDuplicado ? 'Duplicidade autorizada manualmente' : '')
+        };
+
+        state.registrosHojeMap[chaveHoje] = t.hora;
+        state.filaPendente.push(evento);
+        state.recentes.unshift(evento);
+        if (state.recentes.length > 20) state.recentes.pop();
+
+        salvarFilaLocal();
+        atualizarContadorEvento();
+        renderizarRecentes();
+        tocarSom('ok');
+
+        // Se já foi confirmado manualmente na tela de conferência, mostra confirmação rápida (1,2s);
+        // no modo automático (sem confirmação prévia), mantém a foto visível por 10s (ou fecha no toque).
+        const tempoExibicao = jaConferido ? 1200 : 10000;
+        exibirOverlay(
+          'ok',
+          'REGISTRADO • ' + tipoEvento,
+          'Confirmado às ' + t.hora,
+          est,
+          tempoExibicao,
+          { exibirBotaoProximo: !jaConferido }
+        );
+
+        // Dispara envio em segundo plano sem travar a fila
+        if (state.filaPendente.length >= 3) {
+          enviarFilaPendente();
+        }
+      }
+
+      /* ---------------- OVERLAY VISUAL + FOTO 3x4 EM DESTAQUE ---------------- */
+      function exibirOverlay(nivel, titulo, subtitulo, est, duracaoMs, opcoes) {
+        const overlay = document.getElementById('overlay-feedback');
+        const card = document.getElementById('overlay-card');
+        if (state.overlayTimer) clearTimeout(state.overlayTimer);
+        state.overlayAberto = true;
+
+        const temas = {
+          conferencia: { bg: 'bg-[#1A235A]', icone: '👁️' },
+          ok: { bg: 'bg-emerald-600', icone: '✅' },
+          duplicado: { bg: 'bg-amber-500', icone: '⚠️' },
+          erro: { bg: 'bg-rose-600', icone: '⛔' }
+        };
+        const tm = temas[nivel] || temas.erro;
+
+        const iniciais = est && est.nomeCompleto
+          ? est.nomeCompleto.split(' ').filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase()
+          : '?';
+
+        const fotoSlotId = 'ov-foto-' + Date.now();
+        const fotoJaEmCache = est && state.cacheFotos[est.token];
+
+        const fotoConteudo = fotoJaEmCache
+          ? '<img src="' + fotoJaEmCache + '" class="w-full h-full object-cover object-top">'
+          : (est && est.temFoto
+            ? '<div class="flex flex-col items-center justify-center text-[#1A235A] gap-1"><span class="font-display text-2xl font-extrabold">' + esc(iniciais) + '</span><span class="text-[9px] font-semibold uppercase tracking-wide text-slate-500">Carregando foto...</span></div>'
+            : '<div class="flex flex-col items-center justify-center text-slate-400 gap-1"><span class="font-display text-2xl font-extrabold">' + esc(iniciais) + '</span><span class="text-[9px] font-bold uppercase">Sem Foto 3×4</span></div>');
+
+        const blocoEstudante = est
+          ? '<div class="bg-white text-slate-900 p-5 flex flex-col items-center text-center gap-3">' +
+              '<div id="' + fotoSlotId + '" class="w-[138px] h-[184px] rounded-2xl overflow-hidden bg-slate-100 border-2 border-[#1A235A]/25 shadow-md flex items-center justify-center shrink-0">' +
+                fotoConteudo +
+              '</div>' +
+              '<div class="w-full">' +
+                '<p class="font-display text-lg font-extrabold leading-tight text-slate-900">' + esc(est.nomeCompleto) + '</p>' +
+                '<p class="text-xs font-semibold text-slate-600 mt-1">' + esc(est.serieAno) + (est.turma ? ' • <span class="px-2 py-0.5 rounded-md bg-sky-100 text-[#1A235A] font-extrabold">Turma ' + esc(est.turma) + '</span>' : '') + '</p>' +
+                '<p class="font-mono-code text-xs text-slate-500 mt-1">MAT. ' + esc(est.matricula) + ' • ' + esc(est.turno) + '</p>' +
+              '</div>' +
+            '</div>'
+          : '';
+
+        let blocoBotoes = '';
+        if (opcoes && opcoes.modoConfirmacao && est) {
+          blocoBotoes =
+            '<div class="bg-slate-50 border-t border-slate-200 px-5 py-4 space-y-3">' +
+              '<input id="ov-obs-rapida" type="text" placeholder="Observação rápida opcional (ex.: atraso justificado)..." ' +
+                'class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-xs outline-none focus:border-[#1A235A]">' +
+              '<div class="grid grid-cols-1 gap-2">' +
+                '<button type="button" onclick="LeitorApp.confirmarPassagemPendente()" ' +
+                  'class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold shadow transition">' +
+                  '✅ CONFIRMAR REGISTRO (' + esc(opcoes.tipoEvento) + ')' +
+                '</button>' +
+                '<button type="button" onclick="LeitorApp.recusarPassagemPendente()" ' +
+                  'class="w-full py-2.5 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-bold transition">' +
+                  '❌ Recusar / Não é este estudante' +
+                '</button>' +
+              '</div>' +
+            '</div>';
+        } else if (opcoes && opcoes.permitirForcar && est) {
+          blocoBotoes =
+            '<div class="bg-slate-50 border-t border-slate-200 px-5 py-4 flex gap-2">' +
+              '<button type="button" onclick="LeitorApp.forcarRegistroId(\'' + esc(est.id) + '\')" class="flex-1 py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold">Registrar mesmo assim</button>' +
+              '<button type="button" onclick="LeitorApp.fecharOverlay()" class="px-4 py-3 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold">Cancelar</button>' +
+            '</div>';
+        } else if (opcoes && (opcoes.exibirBotaoProximo || opcoes.exigirBotaoFechar)) {
+          blocoBotoes =
+            '<div class="bg-slate-50 border-t border-slate-200 px-5 py-3.5">' +
+              '<button type="button" onclick="LeitorApp.fecharOverlay()" ' +
+                'class="w-full py-3 rounded-xl bg-[#1A235A] hover:bg-[#141c47] text-white text-xs font-extrabold shadow">' +
+                (opcoes.exibirBotaoProximo ? 'Próximo Estudante →' : 'Fechar e Voltar à Câmera') +
+              '</button>' +
+            '</div>';
+        }
+
+        card.innerHTML =
+          '<div class="' + tm.bg + ' text-white px-5 py-4 text-center">' +
+            '<div class="text-2xl mb-0.5">' + tm.icone + '</div>' +
+            '<h2 class="font-display text-lg font-extrabold tracking-tight">' + esc(titulo) + '</h2>' +
+            '<p class="text-xs text-white/90 mt-0.5">' + esc(subtitulo) + '</p>' +
+          '</div>' +
+          blocoEstudante +
+          blocoBotoes;
+
+        overlay.classList.remove('hidden');
+
+        // Carrega foto 3x4 sob demanda imediatamente para conferência visual!
+        if (est && est.temFoto && !fotoJaEmCache) {
+          carregarFotoSobDemanda(est.token, fotoSlotId);
+        }
+
+        if (duracaoMs && duracaoMs > 0) {
+          state.overlayTimer = setTimeout(fecharOverlay, duracaoMs);
+        }
+      }
+
+      async function carregarFotoSobDemanda(token, slotId) {
+        try {
+          const url = API_APPS_SCRIPT_URL + '?api=foto&v=' + encodeURIComponent(token) + '&pin=' + encodeURIComponent(state.pin);
+          const resp = await fetch(url, { method: 'GET', credentials: 'omit', redirect: 'follow' });
+          const res = await resp.json();
+          if (res && res.ok && res.fotoDataUri) {
+            state.cacheFotos[token] = res.fotoDataUri;
+            const el = document.getElementById(slotId);
+            if (el) {
+              el.innerHTML = '<img src="' + res.fotoDataUri + '" class="w-full h-full object-cover object-top">';
+            }
+          }
+        } catch (e) {}
+      }
+
+      function forcarRegistroId(estId) {
+        const est = state.mapaId[estId];
+        fecharOverlay();
+        if (est) processarEstudante(est, true, 'Passagem duplicada autorizada', true);
+      }
+
+      function fecharOverlay() {
+        if (state.overlayTimer) clearTimeout(state.overlayTimer);
+        state.overlayAberto = false;
+        state.pendenteConfirmacao = null;
+        state.ultimoTimestampLeitura = Date.now();
+        document.getElementById('overlay-feedback').classList.add('hidden');
+      }
+
+      /* ---------------- CONTADOR & RECENTES ---------------- */
+      function atualizarContadorEvento() {
+        const tipo = document.getElementById('sel-evento').value;
+        const prefixo = tipo + '|';
+        let count = 0;
+        Object.keys(state.registrosHojeMap).forEach(k => {
+          if (k.indexOf(prefixo) === 0) count++;
+        });
+        document.getElementById('contador-evento-hoje').textContent = count;
+      }
+
+      function renderizarRecentes() {
+        const box = document.getElementById('lista-recentes');
+        if (state.recentes.length === 0) {
+          box.innerHTML = '<p class="p-4 text-center text-slate-400">Nenhuma passagem registrada nesta sessão ainda.</p>';
+          return;
+        }
+        box.innerHTML = state.recentes.map(r => (
+          '<div class="px-3.5 py-2.5 flex items-center justify-between gap-2">' +
+            '<div class="min-w-0">' +
+              '<p class="font-semibold text-white truncate">' + esc(r.nomeEstudante) + '</p>' +
+              '<p class="text-[10px] text-slate-400 truncate">' + esc(r.serieAno) + (r.turma ? ' • Turma ' + esc(r.turma) : '') + ' • ' + esc(r.tipoEvento) + '</p>' +
+            '</div>' +
+            '<span class="font-mono-code text-[11px] font-bold text-emerald-400 shrink-0">' + esc(r.hora) + '</span>' +
+          '</div>'
+        )).join('');
+      }
+
+      /* ---------------- BUSCA MANUAL (SEM CARTEIRINHA) ---------------- */
+      function abrirBuscaManual() {
+        document.getElementById('input-busca-manual').value = '';
+        filtrarBuscaManual();
+        document.getElementById('modal-manual').classList.remove('hidden');
+        setTimeout(() => document.getElementById('input-busca-manual').focus(), 80);
+      }
+
+      function fecharBuscaManual() {
+        document.getElementById('modal-manual').classList.add('hidden');
+      }
+
+      function filtrarBuscaManual() {
+        const q = document.getElementById('input-busca-manual').value.trim().toLowerCase();
+        const box = document.getElementById('resultados-busca-manual');
+        if (q.length < 2) {
+          box.innerHTML = '<p class="p-4 text-center text-xs text-slate-400">Digite pelo menos 2 letras do nome ou matrícula...</p>';
+          return;
+        }
+        const achados = state.estudantes.filter(e =>
+          (e.nomeCompleto + ' ' + e.matricula + ' ' + e.turma).toLowerCase().indexOf(q) > -1
+        ).slice(0, 15);
+
+        if (achados.length === 0) {
+          box.innerHTML = '<p class="p-4 text-center text-xs text-slate-400">Nenhum estudante encontrado.</p>';
+          return;
+        }
+
+        box.innerHTML = achados.map(e => (
+          '<button type="button" onclick="LeitorApp.selecionarManual(\'' + esc(e.id) + '\')" ' +
+            'class="w-full p-3 text-left hover:bg-slate-50 flex items-center justify-between gap-2 transition">' +
+            '<div class="min-w-0">' +
+              '<p class="font-bold text-xs text-slate-900 truncate">' + esc(e.nomeCompleto) + '</p>' +
+              '<p class="text-[11px] text-slate-500">' + esc(e.serieAno) + (e.turma ? ' • Turma ' + esc(e.turma) : '') + ' • ' + esc(e.matricula) + '</p>' +
+            '</div>' +
+            '<span class="px-2 py-1 rounded-lg bg-[#009A74] text-white text-[10px] font-bold shrink-0">Registrar</span>' +
+          '</button>'
+        )).join('');
+      }
+
+      function selecionarManual(estId) {
+        const est = state.mapaId[estId];
+        fecharBuscaManual();
+        if (!est) return;
+        const exigirConfirmacao = document.getElementById('chk-confirmar-foto').checked;
+        if (exigirConfirmacao) abrirConferenciaVisual(est, 'Registro manual sem carteirinha');
+        else processarEstudante(est, false, 'Registro manual sem carteirinha');
+      }
+
+      /* ---------------- INICIALIZAÇÃO ---------------- */
+      carregarPreferencias();
+      // Envia fila pendente automaticamente a cada 3,5 segundos
+      setInterval(enviarFilaPendente, 3500);
+      window.addEventListener('online', () => enviarFilaPendente());
+
+      (async function boot() {
+        if (state.pin) {
+          mostrarTelaLeitor();
+          atualizarIndicadorSync();
+          const ok = await sincronizarTudo(false);
+          if (ok) ligarCamera();
+        } else {
+          mostrarTelaPin('');
+        }
+      })();
+
+      return {
+        instalarPwa: instalarPwa,
+        sairPin: sairPin,
+        salvarPreferencias: salvarPreferencias,
+        sincronizarTudo: sincronizarTudo,
+        atualizarContadorEvento: atualizarContadorEvento,
+        alternarCameraLigada: alternarCameraLigada,
+        virarCamera: virarCamera,
+        fecharOverlay: fecharOverlay,
+        confirmarPassagemPendente: confirmarPassagemPendente,
+        recusarPassagemPendente: recusarPassagemPendente,
+        forcarRegistroId: forcarRegistroId,
+        abrirBuscaManual: abrirBuscaManual,
+        fecharBuscaManual: fecharBuscaManual,
+        filtrarBuscaManual: filtrarBuscaManual,
+        selecionarManual: selecionarManual
+      };
+    })();
+  </script>
+</body>
+</html>

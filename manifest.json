@@ -1,0 +1,26 @@
+{
+  "name": "CETI Amargosa — Validador e Leitor Estudantil",
+  "short_name": "CETI Leitor",
+  "description": "Validação de carteirinhas estudantis e leitor contínuo de portaria/refeitório do CETI Amargosa.",
+  "start_url": "./leitor.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1A235A",
+  "theme_color": "#1A235A",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
